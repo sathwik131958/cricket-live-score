@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cricket Scorer Pro</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // Initialize Firebase using provided firebaseConfig
+    const firebaseConfig = {
+      apiKey: "AIzaSy...",
+      authDomain: "cricket-live-score-2982d.firebaseapp.com",
+      databaseURL: "https://cricket-live-score-2982d-default-rtdb.firebaseio.com",
+      projectId: "cricket-live-score-2982d",
+      storageBucket: "cricket-live-score-2982d.firebasestorage.app",
+      messagingSenderId: "964345232803",
+      appId: "1:964345232803:web:fca5442e0bff4eee75ee16"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    window.db = db;
+    window.ref = ref;
+    window.set = set;
+    window.onValue = onValue;
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap');
+
+    :root {
+      --bg-gradient: linear-gradient(135deg, #eef2ff 0%, #fdfbff 40%, #e0f2fe 100%);
+      --bg-panel: rgba(255, 255, 255, 0.6);
+      --bg-panel-solid: rgba(255, 255, 255, 0.85);
+      --text-primary: #1e293b;
+      --text-dim: #64748b;
+      --neon-blue: #6366f1;
+      --neon-green: #22c55e;
+      --neon-gold: #f59e0b;
+      --neon-red: #ef4444;
+      --sky: #0ea5e9;
+      --border-color: rgba(148, 163, 184, 0.3);
+      --font-main: 'Outfit', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ── Animated Background ── */
+    body {
+      background: var(--bg-gradient);
+      background-attachment: fixed;
+      min-height: 100vh;
+      color: var(--text-primary);
+      font-family: var(--font-main);
+      line-height: 1.6;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .bg-blobs {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .bg-blobs .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.45;
+      will-change: transform;
+    }
+
+    .blob-1 {
+      width: 420px; height: 420px;
+      background: #c7d2fe;
+      top: -10%; left: -5%;
+      animation: floatBlob1 18s ease-in-out infinite;
+    }
+    .blob-2 {
+      width: 350px; height: 350px;
+      background: #bae6fd;
+      top: 50%; right: -8%;
+      animation: floatBlob2 22s ease-in-out infinite;
+    }
+    .blob-3 {
+      width: 300px; height: 300px;
+      background: #fde68a;
+      bottom: -5%; left: 30%;
+      animation: floatBlob3 15s ease-in-out infinite;
+    }
+
+    @keyframes floatBlob1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(60px, 40px) scale(1.05); }
+      66% { transform: translate(-30px, 80px) scale(0.95); }
+    }
+    @keyframes floatBlob2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(-50px, -60px) scale(1.08); }
+      66% { transform: translate(40px, 30px) scale(0.92); }
+    }
+    @keyframes floatBlob3 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(70px, -40px) scale(1.04); }
+      66% { transform: translate(-60px, -20px) scale(0.96); }
+    }
+
+    /* ── Viewer Mode ── */
+    .viewer-mode .control-panel,
+    .viewer-mode .setup-grid,
+    .viewer-mode #end-innings-btn,
+    .viewer-mode button[onclick="resetMatch()"],
+    .viewer-mode button[onclick="undoLastBall()"],
+    .viewer-mode #new-batsman-selector,
+    .viewer-mode #new-bowler-selector,
+    .viewer-mode #share-btn,
+    .viewer-mode #toss-choices button,
+    .viewer-mode #toss-result button,
+    .viewer-mode #flip-btn,
+    .viewer-mode #innings-setup-view button {
+      display: none !important;
+    }
+
+    /* ── LIVE Badge ── */
+    .live-badge {
+      display: none;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      animation: livePulse 2s ease-in-out infinite;
+      vertical-align: middle;
+      margin-left: 10px;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    }
+    .viewer-mode .live-badge { display: inline-block; }
+
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+      50% { opacity: 0.7; box-shadow: 0 0 20px rgba(239, 68, 68, 0.6); }
+    }
+
+    /* ── Layout ── */
+    .view { display: none; }
+    .view.active {
+      display: block;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    h1, h2, h3 { font-weight: 700; color: var(--text-primary); }
+
+    .neon-text {
+      text-shadow: none;
+      background: linear-gradient(135deg, #6366f1, #0ea5e9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-weight: 800;
+    }
+
+    /* ── Setup Grid ── */
+    .setup-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 20px;
+    }
+    @media (min-width: 768px) {
+      .setup-grid { display: grid; grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ── Glassmorphism Card ── */
+    .card {
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      overflow: hidden;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    /* ── Form Inputs ── */
+    input, select, textarea {
+      width: 100%;
+      background: rgba(248, 250, 252, 0.8);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      font-family: var(--font-main);
+      font-size: 16px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--neon-blue);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+
+    /* ── Buttons ── */
+    button {
+      background: linear-gradient(135deg, #6366f1, #818cf8);
+      color: #fff;
+      border: none;
+      padding: 14px 22px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      touch-action: manipulation;
+      width: 100%;
+      display: inline-block;
+      position: relative;
+      overflow: hidden;
+    }
+    button::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--ripple-x, 50%) var(--ripple-y, 50%), rgba(255,255,255,0.3) 0%, transparent 60%);
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    button:active::after { opacity: 1; }
+    button:active { transform: scale(0.96); }
+    button:hover {
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.3);
+    }
+
+    @media (min-width: 600px) { button { width: auto; } }
+
+    .btn-secondary {
+      background: var(--bg-panel-solid);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+    }
+    .btn-secondary:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .btn-secondary:active { background: rgba(241,245,249,0.9); transform: scale(0.96); }
+
+    #toss-choices button, #toss-result button { width: 130px; }
+
+    /* ── Match Header ── */
+    .match-header {
+      display: flex;
+      flex-direction: column;
+      text-align: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      position: sticky;
+      top: 0;
+      background: rgba(238, 242, 255, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 10px 0;
+      z-index: 100;
+      border-bottom: 1px solid var(--border-color);
+      border-radius: 0 0 16px 16px;
+    }
+    @media (min-width: 600px) {
+      .match-header {
+        flex-direction: row;
+        justify-content: space-between;
+        text-align: left;
+        border-bottom: none;
+        padding: 8px 0;
+        border-radius: 0;
+      }
+    }
+    .match-header > div {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .match-header button {
+      padding: 8px 14px;
+      font-size: 13px;
+      width: auto;
+      border-radius: 10px;
+    }
+
+    /* ── Scoreboard ── */
+    .score-display {
+      text-align: center;
+      padding: 30px 16px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.06);
+      position: relative;
+      transition: all 0.3s ease;
+      overflow: hidden;
+    }
+    .score-display::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #6366f1, #0ea5e9, #22c55e, #f59e0b);
+      border-radius: 20px 20px 0 0;
+    }
+
+    .main-score {
+      font-size: 60px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      letter-spacing: -1px;
+      display: inline-block;
+      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @media (min-width: 600px) { .main-score { font-size: 84px; } }
+
+    .overs-display {
+      font-size: 18px;
+      color: var(--text-dim);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+    .rr-display {
+      font-size: 14px;
+      color: var(--neon-blue);
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    /* ── Tables ── */
+    .tables-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (min-width: 1024px) {
+      .tables-grid { display: grid; grid-template-columns: 1fr 1fr; }
+    }
+
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      white-space: nowrap;
+    }
+    th {
+      color: var(--text-dim);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      background: rgba(248, 250, 252, 0.6);
+    }
+
+    .highlight-row {
+      background: rgba(99, 102, 241, 0.06);
+      border-left: 3px solid var(--neon-blue);
+    }
+    .highlight-striker::after { content: "\1F3CF"; margin-left: 4px; font-size: 12px; }
+    .highlight-bowler::after { content: "\1F94E"; margin-left: 4px; font-size: 12px; }
+
+    /* ── Control Panel ── */
+    .control-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 18px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    .buttons-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn-score {
+      background: rgba(248, 250, 252, 0.8);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      font-size: 20px;
+      padding: 14px 0;
+      border-radius: 12px;
+      font-weight: 700;
+      width: 100%;
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-score:active {
+      transform: scale(0.9);
+    }
+    .btn-score:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    .btn-4 { color: var(--neon-blue); background: rgba(238, 242, 255, 0.8); border-color: #c7d2fe; }
+    .btn-6 { color: #d97706; background: rgba(254, 243, 199, 0.8); border-color: #fde68a; }
+    .btn-w { color: var(--neon-red); background: rgba(254, 242, 242, 0.8); border-color: #fecaca; }
+
+    /* ── Recent Balls Timeline ── */
+    .timeline {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 10px 4px;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+    .timeline::-webkit-scrollbar { display: none; }
+
+    .ball-circle {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(248, 250, 252, 0.9);
+      border: 2px solid var(--border-color);
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+      animation: ballSlideIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      transition: transform 0.2s ease;
+    }
+    .ball-circle:hover { transform: scale(1.1); }
+
+    @keyframes ballSlideIn {
+      from { transform: translateY(15px) scale(0.4); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .ball-4 { border-color: var(--neon-blue); color: var(--neon-blue); background: rgba(238,242,255,0.9); }
+    .ball-6 { border-color: var(--neon-gold); color: #d97706; background: rgba(254,243,199,0.9); }
+    .ball-w { background: var(--neon-red); color: white; border-color: var(--neon-red); }
+    .ball-extra { color: var(--text-dim); font-size: 12px; }
+
+    /* ── Score Animations ── */
+    .score-update {
+      animation: scorePop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes scorePop {
+      0% { transform: scale(1); opacity: 1; }
+      40% { transform: scale(1.18); opacity: 0.85; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shakeRed {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    @keyframes glowBlue {
+      0%, 100% { box-shadow: 0 10px 40px rgba(0,0,0,0.06); }
+      50% { box-shadow: 0 0 30px rgba(99, 102, 241, 0.2), 0 10px 40px rgba(0,0,0,0.06); }
+    }
+    @keyframes bounceGold {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.03) translateY(-4px); }
+      60% { transform: scale(0.98); }
+      100% { transform: scale(1); }
+    }
+
+    .flash-red {
+      animation: shakeRed 0.35s ease;
+      background: rgba(254, 242, 242, 0.8) !important;
+    }
+    .flash-blue {
+      animation: glowBlue 0.5s ease;
+    }
+    .flash-gold {
+      animation: bounceGold 0.45s ease;
+      background: rgba(254, 243, 199, 0.6) !important;
+    }
+
+    /* ── Confetti ── */
+    #confetti-canvas {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 9999;
+    }
+
+    /* ── Summary ── */
+    .summary-stats {
+      text-align: center;
+      margin-bottom: 30px;
+      padding: 40px 16px;
+    }
+    .summary-stats h2 {
+      font-size: 34px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-top: 10px;
+    }
+
+    /* ── Utilities ── */
+    .flex-between { display: flex; justify-content: space-between; align-items: center; }
+    .mb-1 { margin-bottom: 15px; }
+    .mt-2 { margin-top: 20px; }
+
+    /* ── Spin Coin (toss) ── */
+    @keyframes spinCoin {
+      0% { transform: rotateY(0deg) scale(1); }
+      50% { transform: rotateY(1800deg) scale(1.5); }
+      100% { transform: rotateY(3600deg) scale(1); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Animated Background Blobs -->
+  <div class="bg-blobs">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="container">
+
+    <!-- SETUP VIEW -->
+    <div id="setup-view" class="view active">
+      <div style="text-align: center; margin-bottom: 40px;">
+        <h1 class="neon-text" style="font-size: 40px;">CRICKET SCORER PRO</h1>
+        <p style="color: var(--text-dim);">Start a new match</p>
+      </div>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <h3>Match Settings</h3>
+        <label>Overs Limit</label>
+        <input type="number" id="overs-limit" value="20" min="1" max="50">
+      </div>
+
+      <div class="setup-grid">
+        <div class="card">
+          <h3 style="color: var(--neon-blue)">Team A</h3>
+          <input type="text" id="teamA-name" value="India" placeholder="Team Name">
+          <label style="color: var(--text-dim); font-size: 14px;">Players (comma separated, 5 to 11 players)</label>
+          <textarea id="teamA-players"
+            rows="5">Rohit, Gill, Kohli, Iyer, Rahul, Hardik, Jadeja, Ashwin, Shami, Bumrah, Siraj</textarea>
+        </div>
+
+        <div class="card">
+          <h3 style="color: var(--neon-red)">Team B</h3>
+          <input type="text" id="teamB-name" value="Australia" placeholder="Team Name">
+          <label style="color: var(--text-dim); font-size: 14px;">Players (comma separated, 5 to 11 players)</label>
+          <textarea id="teamB-players"
+            rows="5">Warner, Head, Marsh, Smith, Labuschagne, Maxwell, Carey, Cummins, Starc, Zampa, Hazlewood</textarea>
+        </div>
+      </div>
+
+      <div style="text-align: center; margin-top: 30px;">
+        <button onclick="startMatch()" style="padding: 16px 48px; font-size: 18px;">Start Match</button>
+      </div>
+
+      <div id="recent-matches-container" style="max-width: 600px; margin: 30px auto; display: none; text-align: left;">
+        <h3 style="color: var(--neon-gold); text-align: center;">Recent Matches</h3>
+        <div id="recent-matches-list" style="margin-top: 15px; display: flex; flex-direction: column; gap: 12px;"></div>
+      </div>
+    </div>
+
+    <!-- TOSS VIEW -->
+    <div id="toss-view" class="view">
+      <div class="card" style="max-width: 600px; margin: 40px auto; text-align:center;">
+        <h2 style="color:var(--neon-gold)">Match Toss</h2>
+        <div style="perspective: 1000px; margin: 40px 0;">
+          <div id="coin"
+            style="font-size: 100px; display:inline-block; transition: transform 3s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+            <div id="coin-face">🪙</div>
+            <div id="coin-result" style="font-size: 24px; color: var(--neon-gold); display: none; margin-top: -10px;">
+            </div>
+          </div>
+        </div>
+
+        <div id="toss-choices" style="margin-bottom: 20px;">
+          <p id="toss-call-text" style="color:var(--text-dim); margin-bottom:10px;">Team A, what's your call?</p>
+          <div style="display:flex; justify-content:center; gap:20px;">
+            <button id="btn-heads" onclick="selectTossChoice('heads')" class="btn-secondary">Heads</button>
+            <button id="btn-tails" onclick="selectTossChoice('tails')" class="btn-secondary">Tails</button>
+          </div>
+        </div>
+
+        <button onclick="flipCoin()" id="flip-btn"
+          style="padding: 16px 48px; font-size: 18px; margin-bottom: 20px;">Flip Coin</button>
+
+        <div id="toss-result" style="display:none; margin-top:20px; animation: popIn 0.5s ease;">
+          <h3 id="toss-winner-text" class="neon-text" style="font-size: 28px;"></h3>
+          <p style="color:var(--text-dim); margin-top:10px;">What will you choose?</p>
+          <div style="display:flex; justify-content:center; gap:20px; margin-top:20px;">
+            <button onclick="chooseToss('bat')"
+              style="background:linear-gradient(135deg, #00ff66 0%, #00cc55 100%);">Bat First</button>
+            <button onclick="chooseToss('bowl')"
+              style="background:linear-gradient(135deg, #ff3366 0%, #cc0033 100%);">Bowl First</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INNINGS SETUP VIEW -->
+    <div id="innings-setup-view" class="view">
+      <div class="card" style="max-width: 600px; margin: 40px auto; text-align:center;">
+        <h2 style="color:var(--neon-blue)" id="innings-setup-title">Innings Setup</h2>
+
+        <div style="margin-top:20px; text-align:left;">
+          <label style="color:var(--neon-green)">Striker (Opening Batsman 1):</label>
+          <select id="init-striker"></select>
+        </div>
+
+        <div style="margin-top:15px; text-align:left;">
+          <label style="color:var(--neon-green)">Non-Striker (Opening Batsman 2):</label>
+          <select id="init-nonstriker"></select>
+        </div>
+
+        <div style="margin-top:15px; text-align:left;">
+          <label style="color:var(--neon-red)">Opening Bowler:</label>
+          <select id="init-bowler"></select>
+        </div>
+
+        <button onclick="startInningsScoring()" style="margin-top:30px; width:100%;">Start Scoring</button>
+      </div>
+    </div>
+
+    <!-- MATCH VIEW -->
+    <div id="match-view" class="view">
+      <div class="match-header">
+        <h2 id="match-teams-title">Team A vs Team B <span class="live-badge">LIVE</span></h2>
+        <div>
+          <button class="btn-secondary" onclick="shareMatchLive()" id="share-btn"
+            style="border-color:var(--neon-blue); color:var(--neon-blue); margin-right: 10px;">Share Live</button>
+          <button class="btn-secondary" onclick="endInnings()" id="end-innings-btn">End Innings</button>
+          <button class="btn-secondary" onclick="resetMatch()">Reset</button>
+        </div>
+      </div>
+
+      <div class="score-display">
+        <div id="target-display"
+          style="display: none; color: var(--neon-gold); font-weight: bold; margin-bottom: 10px;">Target: 0</div>
+        <div class="main-score"><span id="total-runs">0</span> - <span id="total-wickets">0</span></div>
+        <div class="overs-display">Overs: <span id="total-overs">0.0</span> / <span id="limit-overs">20</span></div>
+        <div class="rr-display">CRR: <span id="current-rr">0.00</span> <span id="req-rr" style="display:none;">| RRR:
+            0.00</span></div>
+        <div style="margin-top: 15px; color: var(--text-dim); font-size: 14px;">
+          Batting: <span id="batting-team-name" style="color:var(--text-primary); font-weight:bold;">Team</span>
+        </div>
+      </div>
+
+      <div class="card mb-1">
+        <div class="flex-between">
+          <h3>Recent Balls</h3>
+          <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="undoLastBall()">Undo
+            Last</button>
+        </div>
+        <div class="timeline" id="recent-balls">
+          <!-- Balls go here -->
+        </div>
+      </div>
+
+      <div class="card mb-1" id="rr-graph-container">
+        <h3>Run Rate Progression</h3>
+        <div style="width: 100%; overflow-x: auto; margin-top:10px;">
+          <div style="min-width: 600px; height: 250px;">
+            <canvas id="rrChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="tables-grid">
+        <div class="card">
+          <h3>Batsmen</h3>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>R</th>
+                  <th>B</th>
+                  <th>4s</th>
+                  <th>6s</th>
+                  <th>SR</th>
+                </tr>
+              </thead>
+              <tbody id="batsmen-tbody">
+                <!-- Batsmen rows -->
+              </tbody>
+            </table>
+          </div>
+
+          <div id="new-batsman-selector" style="display:none; margin-top:20px;">
+            <label style="color:var(--neon-red)">Select Next Batsman:</label>
+            <select id="next-batsman-select"></select>
+            <button style="padding: 8px 16px; margin-top:10px; width:100%;" onclick="confirmNewBatsman()">Send
+              Bat</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Bowlers</h3>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>O</th>
+                  <th>M</th>
+                  <th>R</th>
+                  <th>W</th>
+                  <th>Econ</th>
+                </tr>
+              </thead>
+              <tbody id="bowlers-tbody">
+                <!-- Bowlers rows -->
+              </tbody>
+            </table>
+          </div>
+
+          <div id="new-bowler-selector" style="margin-top:20px;">
+            <label style="color:var(--neon-blue)">Select Next Bowler:</label>
+            <select id="next-bowler-select"></select>
+            <button style="padding: 8px 16px; margin-top:10px; width:100%;" onclick="confirmNewBowler()">Select
+              Bowler</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <h3>Scoring Controls</h3>
+        <div class="buttons-grid">
+          <button class="btn-score" onclick="scoreBall('0')">0</button>
+          <button class="btn-score" onclick="scoreBall('1')">1</button>
+          <button class="btn-score" onclick="scoreBall('2')">2</button>
+          <button class="btn-score" onclick="scoreBall('3')">3</button>
+          <button class="btn-score btn-4" onclick="scoreBall('4')">4</button>
+          <button class="btn-score" onclick="scoreBall('5')">5</button>
+          <button class="btn-score btn-6" onclick="scoreBall('6')">6</button>
+          <button class="btn-score btn-w" onclick="scoreBall('W')">Wicket</button>
+          <button class="btn-score" onclick="scoreBall('WD')" style="grid-column: span 2; font-size:16px;">Wide</button>
+          <button class="btn-score" onclick="scoreBall('NB')" style="grid-column: span 2; font-size:16px;">No
+            Ball</button>
+          <button class="btn-score" onclick="scoreBall('B/LB')" style="grid-column: span 2; font-size:16px;">Leg Bye/Bye
+            (1)</button>
+        </div>
+        <div style="margin-top: 15px; display:none;" id="extra-runs-panel">
+          <label>Extra runs off bat (for NB/WD):</label>
+          <select id="extra-runs-select" style="width:100px; display:inline-block; margin-left: 10px;">
+            <option value="0">0</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+          </select>
+          <button onclick="confirmExtra()" style="padding: 10px; margin-left: 10px;">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUMMARY VIEW -->
+    <div id="summary-view" class="view">
+      <div class="card summary-stats">
+        <h1 class="neon-text">Match Summary</h1>
+        <h2 id="summary-result">Team Won by X Runs</h2>
+
+        <div style="display:flex; justify-content:space-around; margin-top:40px;">
+          <div>
+            <h3 style="color:var(--text-dim)">Innings 1 (<span id="sum-team1-name"></span>)</h3>
+            <p style="font-size:32px; font-weight:bold;"><span id="sum-team1-score"></span></p>
+          </div>
+          <div>
+            <h3 style="color:var(--text-dim)">Innings 2 (<span id="sum-team2-name"></span>)</h3>
+            <p style="font-size:32px; font-weight:bold;"><span id="sum-team2-score"></span></p>
+          </div>
+        </div>
+
+        <div class="mt-2">
+          <button onclick="resetMatch()">Start New Match</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Logic -->
+  <script>
+    // Confetti Animation Logic
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let particles = [];
+    function createParticles(x, y) {
+      const colors = ['#ffd700', '#00f0ff', '#00ff66', '#ff3366'];
+      for (let i = 0; i < 100; i++) {
+        particles.push({
+          x: x, y: y,
+          r: Math.random() * 6 + 2,
+          dx: Math.random() * 10 - 5,
+          dy: Math.random() * -10 - 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1.0,
+          decay: Math.random() * 0.02 + 0.01
+        });
+      }
+    }
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.dy += 0.5; // gravity
+        p.x += p.dx;
+        p.y += p.dy;
+        p.life -= p.decay;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${hexToRgb(p.color)}, ${p.life})`;
+        ctx.fill();
+
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      requestAnimationFrame(animateConfetti);
+    }
+    function hexToRgb(hex) {
+      var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '255,255,255';
+    }
+    animateConfetti();
+    function explosionEffect() {
+      createParticles(canvas.width / 2, canvas.height / 2);
+    }
+
+    // ------------------------------------
+    // STATE MANAGEMENT & DATA MODEL
+    // ------------------------------------
+    let state = {
+      teams: {},
+      settings: {
+        oversLimit: 20
+      },
+      innings: 1, // 1 or 2
+      battingTeam: '',
+      bowlingTeam: '',
+      userChoice: null,
+      balls: [],
+      striker: '',
+      nonStriker: '',
+      currentBowler: '',
+      target: 0,
+      outBatters: [],
+
+      // Stored state for extra processing
+      pendingExtraEvent: null
+    };
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+
+    function saveState() {
+      if (!state.matchId) return;
+      localStorage.setItem('match_' + state.matchId, JSON.stringify(state));
+      localStorage.setItem('cricketCurrentMatchId', state.matchId);
+
+      // Real-time Sync to Firebase
+      if (window.db && window.set && window.ref) {
+        window.set(window.ref(window.db, "matches/" + state.matchId), state);
+      }
+    }
+
+    function loadState(specificId = null) {
+      let idToLoad = specificId || localStorage.getItem('cricketCurrentMatchId');
+      if (idToLoad) {
+        let saved = localStorage.getItem('match_' + idToLoad);
+        if (saved) {
+          state = JSON.parse(saved);
+          localStorage.setItem('cricketCurrentMatchId', idToLoad);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // ------------------------------------
+    // SETUP LOGIC
+    // ------------------------------------
+    function switchView(viewId) {
+      document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+
+      if (viewId !== 'match-view') {
+        document.getElementById('new-batsman-selector').style.display = 'none';
+        document.getElementById('new-bowler-selector').style.display = 'none';
+        document.getElementById('extra-runs-panel').style.display = 'none';
+      }
+    }
+
+    function startMatch() {
+      const tA = document.getElementById('teamA-name').value.trim() || 'Team A';
+      const tB = document.getElementById('teamB-name').value.trim() || 'Team B';
+      const pA = document.getElementById('teamA-players').value.split(',').map(s => s.trim()).filter(s => s);
+      const pB = document.getElementById('teamB-players').value.split(',').map(s => s.trim()).filter(s => s);
+      const overs = parseInt(document.getElementById('overs-limit').value) || 20;
+
+      if (pA.length < 5 || pA.length > 11 || pB.length < 5 || pB.length > 11) {
+        alert("Please ensure between 5 and 11 players per team.");
+        return;
+      }
+
+      state = {
+        matchId: Date.now().toString(),
+        timestamp: Date.now(),
+        teams: {
+          teamA: { id: 'teamA', name: tA, players: pA },
+          teamB: { id: 'teamB', name: tB, players: pB }
+        },
+        settings: { oversLimit: overs },
+        innings: 1,
+        battingTeam: null,
+        bowlingTeam: null,
+        tossWinner: null,
+        userChoice: null,
+        balls: [],
+        striker: null,
+        nonStriker: null,
+        currentBowler: null,
+        target: 0,
+        outBatters: [],
+        pendingExtraEvent: null
+      };
+
+      let recentMatches = JSON.parse(localStorage.getItem('recent_matches') || '[]');
+      recentMatches.unshift({
+        id: state.matchId,
+        title: `${state.teams.teamA.name} vs ${state.teams.teamB.name}`,
+        timestamp: state.timestamp
+      });
+      if (recentMatches.length > 5) recentMatches.pop();
+      localStorage.setItem('recent_matches', JSON.stringify(recentMatches));
+
+      saveState();
+      switchView('toss-view');
+
+      // Reset Toss UI if previously played
+      document.getElementById('flip-btn').style.display = 'inline-block';
+      document.getElementById('toss-result').style.display = 'none';
+      document.getElementById('coin').style.transform = 'rotateY(0deg)';
+      document.getElementById('coin-face').innerText = '🪙';
+      document.getElementById('coin-result').style.display = 'none';
+      document.getElementById('toss-choices').style.display = 'block';
+      document.getElementById('btn-heads').className = 'btn-secondary';
+      document.getElementById('btn-tails').className = 'btn-secondary';
+      document.getElementById('toss-call-text').innerText = `${state.teams.teamA.name}, what's your call?`;
+    }
+
+    function selectTossChoice(choice) {
+      state.userChoice = choice;
+      if (choice === 'heads') {
+        document.getElementById('btn-heads').className = '';
+        document.getElementById('btn-tails').className = 'btn-secondary';
+      } else {
+        document.getElementById('btn-tails').className = '';
+        document.getElementById('btn-heads').className = 'btn-secondary';
+      }
+    }
+
+    function flipCoin() {
+      if (!state.userChoice) {
+        alert("Please select Heads or Tails first!");
+        return;
+      }
+
+      document.getElementById('flip-btn').style.display = 'none';
+      document.getElementById('toss-choices').style.display = 'none';
+
+      const coin = document.getElementById('coin');
+      coin.style.animation = 'spinCoin 2s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+
+      setTimeout(() => {
+        coin.style.animation = '';
+        const result = Math.random() < 0.5 ? 'heads' : 'tails';
+
+        document.getElementById('coin-face').innerText = '🪙';
+        document.getElementById('coin-result').innerText = result.toUpperCase();
+        document.getElementById('coin-result').style.display = 'block';
+
+        if (state.userChoice === result) {
+          state.tossWinner = 'teamA';
+        } else {
+          state.tossWinner = 'teamB';
+        }
+
+        document.getElementById('toss-winner-text').innerText = `${state.teams[state.tossWinner].name} won the toss (${result.toUpperCase()})!`;
+        document.getElementById('toss-result').style.display = 'block';
+      }, 2000);
+    }
+
+    function chooseToss(decision) {
+      let loser = state.tossWinner === 'teamA' ? 'teamB' : 'teamA';
+      if (decision === 'bat') {
+        state.battingTeam = state.tossWinner;
+        state.bowlingTeam = loser;
+      } else {
+        state.battingTeam = loser;
+        state.bowlingTeam = state.tossWinner;
+      }
+      saveState();
+      showInningsSetup();
+    }
+
+    function showInningsSetup() {
+      switchView('innings-setup-view');
+      document.getElementById('innings-setup-title').innerText = `Innings ${state.innings} Setup`;
+
+      const batTeam = state.teams[state.battingTeam].players;
+      const bowlTeam = state.teams[state.bowlingTeam].players;
+
+      const strikerSel = document.getElementById('init-striker');
+      const nonstrikerSel = document.getElementById('init-nonstriker');
+      const bowlerSel = document.getElementById('init-bowler');
+
+      let batOpts = batTeam.map(p => `<option value="${p}">${p}</option>`).join('');
+      let bowlOpts = bowlTeam.map(p => `<option value="${p}">${p}</option>`).join('');
+
+      strikerSel.innerHTML = batOpts;
+      nonstrikerSel.innerHTML = batOpts;
+      if (batTeam.length > 1) nonstrikerSel.selectedIndex = 1;
+
+      bowlerSel.innerHTML = bowlOpts;
+    }
+
+    function startInningsScoring() {
+      let s1 = document.getElementById('init-striker').value;
+      let s2 = document.getElementById('init-nonstriker').value;
+      let b = document.getElementById('init-bowler').value;
+
+      if (s1 === s2) {
+        alert("Striker and Non-Striker cannot be the same player.");
+        return;
+      }
+      if (!s1 || !s2 || !b) {
+        alert("Please completely select 2 batsmen and 1 bowler.");
+        return;
+      }
+
+      state.striker = s1;
+      state.nonStriker = s2;
+      state.currentBowler = b;
+
+      saveState();
+      initMatchUI();
+    }
+
+    function resumeSpecificMatch(matchId) {
+      if (loadState(matchId)) {
+        if (!state.battingTeam) {
+          switchView('toss-view');
+          if (state.teams && state.teams.teamA) {
+            document.getElementById('toss-call-text').innerText = `${state.teams.teamA.name}, what's your call?`;
+          }
+          document.getElementById('flip-btn').style.display = 'inline-block';
+          document.getElementById('toss-choices').style.display = 'block';
+          document.getElementById('toss-result').style.display = 'none';
+        }
+        else if (!state.striker || !state.nonStriker) showInningsSetup();
+        else initMatchUI();
+      } else {
+        alert('Failed to load match.');
+      }
+    }
+
+    function resetMatch() {
+      if (document.getElementById('summary-view').classList.contains('active') ||
+        confirm("Are you sure you want to leave this match? You can resume it from Recent Matches later.")) {
+        localStorage.removeItem('cricketCurrentMatchId');
+        location.reload();
+      }
+    }
+
+    function initSetupView() {
+      let recentMatches = JSON.parse(localStorage.getItem('recent_matches') || '[]');
+      let container = document.getElementById('recent-matches-container');
+      let list = document.getElementById('recent-matches-list');
+
+      if (recentMatches.length > 0) {
+        if (container) container.style.display = 'block';
+        if (list) {
+          list.innerHTML = recentMatches.map(m => {
+            let date = new Date(m.timestamp).toLocaleString();
+            return `<div class="card flex-between" style="padding: 15px; cursor: pointer; transition: all 0.3s ease;" onclick="resumeSpecificMatch('${m.id}')">
+                  <div>
+                     <div style="font-weight: 600; color: var(--neon-blue); font-size: 16px;">${m.title}</div>
+                     <div style="font-size: 13px; color: var(--text-dim); margin-top: 4px;">${date}</div>
+                  </div>
+                  <button class="btn-secondary" style="padding: 8px 16px; font-size: 13px;">Resume</button>
+               </div>`;
+          }).join('');
+        }
+      } else {
+        if (container) container.style.display = 'none';
+      }
+    }
+
+    // ------------------------------------
+    // ENGINE LOGIC
+    // ------------------------------------
+
+    function calculateStats() {
+      let runs = 0, wickets = 0, legalBalls = 0;
+
+      // Filtering balls for current innings only
+      const currentInningsBalls = state.balls.filter(b => b.innings === state.innings);
+
+      let batsmanStats = {};
+      let bowlerStats = {};
+
+      // Init batsmans
+      state.teams[state.battingTeam].players.forEach(p => {
+        batsmanStats[p] = { runs: 0, balls: 0, fours: 0, sixes: 0 };
+      });
+
+      // Init bowlers
+      state.teams[state.bowlingTeam].players.forEach(p => {
+        bowlerStats[p] = { runs: 0, balls: 0, wickets: 0, maidensMap: {} }; // maidensMap tracks runs per over
+      });
+
+      let tempLegalBalls = 0;
+      currentInningsBalls.forEach(b => {
+        runs += b.totalRuns;
+        if (b.type === 'W') wickets++;
+
+        let currentOverIndex = Math.floor(tempLegalBalls / 6);
+        if (!['WD', 'NB'].includes(b.type)) tempLegalBalls++;
+
+        // Batsman stats
+        if (b.type !== 'WD' && batsmanStats[b.striker]) {
+          batsmanStats[b.striker].balls++;
+        }
+
+        if (['0', '1', '2', '3', '4', '5', '6', 'NB'].includes(b.type) && batsmanStats[b.striker]) {
+          batsmanStats[b.striker].runs += b.batRuns;
+          if (b.batRuns === 4) batsmanStats[b.striker].fours++;
+          if (b.batRuns === 6) batsmanStats[b.striker].sixes++;
+        }
+
+        // Bowler stats
+        if (b.bowler) {
+          if (!['WD', 'NB'].includes(b.type)) bowlerStats[b.bowler].balls++;
+
+          let bowlerRuns = b.totalRuns;
+          if (b.type === 'B/LB') bowlerRuns = 0; // Byes don't count against bowler
+
+          bowlerStats[b.bowler].runs += bowlerRuns;
+
+          if (b.type === 'W' && !b.runOut) {
+            bowlerStats[b.bowler].wickets++;
+          }
+
+          if (!bowlerStats[b.bowler].maidensMap[currentOverIndex]) bowlerStats[b.bowler].maidensMap[currentOverIndex] = { runs: 0, balls: 0 };
+          bowlerStats[b.bowler].maidensMap[currentOverIndex].runs += bowlerRuns;
+          if (!['WD', 'NB'].includes(b.type)) bowlerStats[b.bowler].maidensMap[currentOverIndex].balls++;
+        }
+      });
+
+      legalBalls = tempLegalBalls;
+
+      // Calculate Maidens
+      Object.keys(bowlerStats).forEach(bn => {
+        let maidens = 0;
+        Object.keys(bowlerStats[bn].maidensMap).forEach(oi => {
+          let overStats = bowlerStats[bn].maidensMap[oi];
+          if (overStats.runs === 0 && overStats.balls === 6) {
+            maidens++;
+          }
+        });
+        bowlerStats[bn].maidens = maidens;
+      });
+
+      let oversStr = Math.floor(legalBalls / 6) + "." + (legalBalls % 6);
+      let totalOversNum = legalBalls / 6;
+      let rr = totalOversNum > 0 ? (runs / totalOversNum).toFixed(2) : "0.00";
+
+      return { runs, wickets, legalBalls, oversStr, rr, batsmanStats, bowlerStats, currentInningsBalls };
+    }
+
+    // ------------------------------------
+    // UI UPDATES
+    // ------------------------------------
+
+    function initMatchUI() {
+      switchView('match-view');
+      document.getElementById('match-teams-title').innerText = `${state.teams.teamA.name} vs ${state.teams.teamB.name}`;
+      updateMatchUI();
+    }
+
+    function animateValue(id, start, end, duration) {
+      const obj = document.getElementById(id);
+      if (!obj || start === end) {
+        if (obj) obj.innerText = end;
+        return;
+      }
+      const scoreMain = document.querySelector('.main-score');
+      if (scoreMain) {
+        scoreMain.classList.remove('score-update');
+        void scoreMain.offsetWidth;
+        scoreMain.classList.add('score-update');
+      }
+
+      let startTimestamp = null;
+      const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        obj.innerText = Math.floor(progress * (end - start) + start);
+        if (progress < 1) {
+          window.requestAnimationFrame(step);
+        } else {
+          obj.innerText = end;
+        }
+      };
+      window.requestAnimationFrame(step);
+    }
+
+    function updateMatchUI() {
+      if (state.target && state.innings === 2) {
+        document.getElementById('target-display').style.display = 'block';
+        document.getElementById('target-display').innerText = `Target: ${state.target}`;
+      } else {
+        document.getElementById('target-display').style.display = 'none';
+      }
+
+      const stats = calculateStats();
+
+      const curRuns = parseInt(document.getElementById('total-runs').innerText) || 0;
+      if (stats.runs !== curRuns) animateValue('total-runs', curRuns, stats.runs, 400);
+
+      document.getElementById('total-wickets').innerText = stats.wickets;
+      document.getElementById('total-overs').innerText = stats.oversStr;
+      document.getElementById('limit-overs').innerText = state.settings.oversLimit;
+      document.getElementById('current-rr').innerText = stats.rr;
+
+      setTimeout(updateChart, 0);
+
+      if (state.innings === 2) {
+        let reqRuns = state.target - stats.runs;
+        let ballsLeft = (state.settings.oversLimit * 6) - stats.legalBalls;
+        let reqRr = ballsLeft > 0 ? ((reqRuns / ballsLeft) * 6).toFixed(2) : "0.00";
+        document.getElementById('req-rr').style.display = 'inline';
+        document.getElementById('req-rr').innerText = `| RRR: ${reqRr}`;
+      }
+
+      document.getElementById('batting-team-name').innerText = state.teams[state.battingTeam].name;
+
+      // Render Batsmen Table
+      let batHtml = '';
+      const batStats = stats.batsmanStats;
+
+      // Show only current active batsmen + out ones if needed, let's show all that batted
+      const playedBatsmen = state.teams[state.battingTeam].players.filter(p =>
+        p === state.striker || p === state.nonStriker || state.outBatters.includes(p)
+      );
+
+      playedBatsmen.forEach(p => {
+        let s = batStats[p];
+        let sr = s.balls > 0 ? ((s.runs / s.balls) * 100).toFixed(1) : "0.0";
+        let isStriker = (p === state.striker);
+        let isNon = (p === state.nonStriker);
+        let rowClass = isStriker ? 'highlight-row highlight-striker' : (isNon ? 'highlight-row' : '');
+
+        batHtml += `<tr class="${rowClass}">
+      <td>${p} ${state.outBatters.includes(p) ? '(out)' : (isStriker ? '*' : '')}</td>
+      <td><strong>${s.runs}</strong></td>
+      <td>${s.balls}</td>
+      <td>${s.fours}</td>
+      <td>${s.sixes}</td>
+      <td>${sr}</td>
+    </tr>`;
+      });
+      document.getElementById('batsmen-tbody').innerHTML = batHtml;
+
+      // Render Bowlers Table
+      let bowlHtml = '';
+      const bowlStats = stats.bowlerStats;
+
+      const playedBowlers = state.teams[state.bowlingTeam].players.filter(p => bowlStats[p].balls > 0 || p === state.currentBowler);
+
+      playedBowlers.forEach(p => {
+        let s = bowlStats[p];
+        let bOversStr = Math.floor(s.balls / 6) + "." + (s.balls % 6);
+        let totalOversNum = s.balls / 6;
+        let econ = totalOversNum > 0 ? (s.runs / totalOversNum).toFixed(1) : "0.0";
+        let isCur = (p === state.currentBowler);
+        let rowClass = isCur ? 'highlight-row highlight-bowler' : '';
+
+        bowlHtml += `<tr class="${rowClass}">
+      <td>${p} ${isCur ? '*' : ''}</td>
+      <td>${bOversStr}</td>
+      <td>${s.maidens}</td>
+      <td>${s.runs}</td>
+      <td><strong>${s.wickets}</strong></td>
+      <td>${econ}</td>
+    </tr>`;
+      });
+      document.getElementById('bowlers-tbody').innerHTML = bowlHtml;
+
+      // Render Recent Balls
+      let recentBalls = stats.currentInningsBalls.slice(-12);
+      let timelineHtml = recentBalls.map(b => {
+        let label = b.type;
+        let bClass = '';
+
+        if (['0', '1', '2', '3', '5'].includes(b.type)) { label = b.batRuns; }
+        if (b.type === '4') { label = '4'; bClass = 'ball-4'; }
+        if (b.type === '6') { label = '6'; bClass = 'ball-6'; }
+        if (b.type === 'W') { label = 'W'; bClass = 'ball-w'; }
+        if (b.type === 'WD') { label = b.totalRuns + 'wd'; bClass = 'ball-extra'; }
+        if (b.type === 'NB') { label = b.totalRuns + 'nb'; bClass = 'ball-extra'; }
+        if (b.type === 'B/LB') { label = b.totalRuns + 'lb'; bClass = 'ball-extra'; }
+
+        return `<div class="ball-circle ${bClass}">${label}</div>`;
+      }).join('');
+      document.getElementById('recent-balls').innerHTML = timelineHtml;
+      // scroll to right
+      const tl = document.getElementById('recent-balls');
+      tl.scrollLeft = tl.scrollWidth;
+
+      // Check overs state
+      let overFinished = (stats.legalBalls > 0 && stats.legalBalls % 6 === 0);
+
+      if (stats.legalBalls > 0 && stats.legalBalls === state.settings.oversLimit * 6) {
+        // Innings over
+        setTimeout(() => handleInningsBreak(), 500);
+      } else if (!state.currentBowler) {
+        // Show bowler selection explicitly required by commitBall nullification
+        showBowlerSelection();
+      } else {
+        document.getElementById('new-bowler-selector').style.display = 'none';
+      }
+
+      // Calculate if match is won
+      if (state.innings === 2 && stats.runs >= state.target) {
+        handleMatchEnd(state.teams[state.battingTeam].name);
+      }
+    }
+
+    // ------------------------------------
+    // ACTIONS
+    // ------------------------------------
+
+    function scoreBall(type) {
+      if (!state.currentBowler) {
+        alert("Please select a bowler first.");
+        return;
+      }
+      if (!state.striker || !state.nonStriker || state.striker === 'PENDING' || state.nonStriker === 'PENDING') {
+        alert("Missing batsman. Please select one.");
+        return;
+      }
+
+      if (['WD', 'NB', 'B/LB'].includes(type) && !state.pendingExtraEvent) {
+        state.pendingExtraEvent = type;
+        document.getElementById('extra-runs-panel').style.display = 'block';
+        return;
+      }
+
+      let batRuns = 0;
+      let totalRuns = 0;
+
+      if (['0', '1', '2', '3', '4', '5', '6'].includes(type)) {
+        batRuns = parseInt(type);
+        totalRuns = batRuns;
+        if (type === '4') {
+          const sd = document.querySelector('.score-display');
+          sd.classList.remove('flash-blue');
+          void sd.offsetWidth; // trigger reflow
+          sd.classList.add('flash-blue');
+        }
+        if (type === '6') {
+          const sd = document.querySelector('.score-display');
+          sd.classList.remove('flash-gold');
+          void sd.offsetWidth; // trigger reflow
+          sd.classList.add('flash-gold');
+          if (typeof explosionEffect === 'function') explosionEffect();
+        }
+      } else if (type === 'W') {
+        batRuns = 0;
+        totalRuns = 0;
+        const sd = document.querySelector('.score-display');
+        sd.classList.remove('flash-red');
+        void sd.offsetWidth;
+        sd.classList.add('flash-red');
+      }
+
+      commitBall(type, batRuns, totalRuns);
+    }
+
+    function confirmExtra() {
+      let type = state.pendingExtraEvent;
+      let extraVal = parseInt(document.getElementById('extra-runs-select').value);
+
+      let totalRuns = 0;
+      let batRuns = 0;
+
+      if (type === 'WD') {
+        totalRuns = 1 + extraVal; // 1 for wide + byes run
+      } else if (type === 'NB') {
+        totalRuns = 1 + extraVal;
+        batRuns = extraVal; // usually runs off NB go to batsman
+      } else if (type === 'B/LB') {
+        totalRuns = extraVal;
+      }
+
+      document.getElementById('extra-runs-panel').style.display = 'none';
+      document.getElementById('extra-runs-select').value = "0";
+      state.pendingExtraEvent = null;
+
+      commitBall(type, batRuns, totalRuns);
+    }
+
+    function commitBall(type, batRuns, totalRuns) {
+      const ballObj = {
+        innings: state.innings,
+        type: type,
+        batRuns: batRuns,
+        totalRuns: totalRuns,
+        striker: state.striker,
+        nonStriker: state.nonStriker,
+        bowler: state.currentBowler,
+        timestamp: Date.now()
+      };
+
+      state.balls.push(ballObj);
+
+      // Logic after ball:
+
+      // Strike rotation calculation
+      // Base rotation from runs
+      let runsForRotate = (type === 'WD' || type === 'B/LB') ? totalRuns : batRuns;
+      if (type === 'WD') runsForRotate = totalRuns - 1; // Wides themselves don't run, the extra run byes do
+
+      if (runsForRotate % 2 !== 0) {
+        swapStrike();
+      }
+
+      // Wicket logic
+      if (type === 'W') {
+        state.outBatters.push(state.striker);
+        state.striker = 'PENDING';
+        showBatsmanSelection();
+      }
+
+      // End of over logic
+      const stats = calculateStats();
+      if (stats.legalBalls > 0 && stats.legalBalls % 6 === 0 && !['WD', 'NB'].includes(type)) {
+        swapStrike();
+        state.currentBowler = null; // Forces new selection
+      }
+
+      saveState();
+      updateMatchUI();
+    }
+
+    function undoLastBall() {
+      if (state.balls.length === 0) return;
+      const lastBall = state.balls[state.balls.length - 1];
+      if (lastBall.innings !== state.innings) {
+        alert("Cannot undo across innings.");
+        return;
+      }
+
+      state.balls.pop();
+
+      // If wicket, we need to bring batsman back. Complex.
+      if (lastBall.type === 'W') {
+        // pop from outBatters
+        state.outBatters.pop();
+        document.getElementById('new-batsman-selector').style.display = 'none';
+      }
+
+      // Recalculate strike simply by setting it back to what it was
+      state.striker = lastBall.striker;
+      state.nonStriker = lastBall.nonStriker;
+      state.currentBowler = lastBall.bowler;
+
+      saveState();
+      updateMatchUI();
+    }
+
+    function swapStrike() {
+      if (!state.striker || !state.nonStriker) return;
+      const t = state.striker;
+      state.striker = state.nonStriker;
+      state.nonStriker = t;
+    }
+
+    // ------------------------------------
+    // UI SELECTORS
+    // ------------------------------------
+
+    function showBatsmanSelection() {
+      const el = document.getElementById('new-batsman-selector');
+      const sel = document.getElementById('next-batsman-select');
+      el.style.display = 'block';
+
+      const allP = state.teams[state.battingTeam].players;
+      const available = allP.filter(p => p !== state.striker && p !== state.nonStriker && !state.outBatters.includes(p));
+
+      if (available.length === 0) {
+        // All out
+        handleInningsBreak();
+        return;
+      }
+
+      sel.innerHTML = available.map(p => `<option value="${p}">${p}</option>`).join('');
+    }
+
+    function confirmNewBatsman() {
+      const nextBat = document.getElementById('next-batsman-select').value;
+      if (state.striker === 'PENDING') {
+        state.striker = nextBat;
+      } else if (state.nonStriker === 'PENDING') {
+        state.nonStriker = nextBat;
+      } else {
+        state.striker = nextBat;
+      }
+      document.getElementById('new-batsman-selector').style.display = 'none';
+      saveState();
+      updateMatchUI();
+    }
+
+    function showBowlerSelection() {
+      const el = document.getElementById('new-bowler-selector');
+      const sel = document.getElementById('next-bowler-select');
+      el.style.display = 'block';
+
+      const allP = state.teams[state.bowlingTeam].players;
+      // Technically same bowler can't bowl 2 overs consecutively, block previous bowler
+      const lastBalls = state.balls.filter(b => b.innings === state.innings);
+      let banBowler = '';
+      if (lastBalls.length > 0) {
+        banBowler = lastBalls[lastBalls.length - 1].bowler;
+      }
+
+      const available = allP.filter(p => p !== banBowler);
+      sel.innerHTML = available.map(p => `<option value="${p}">${p}</option>`).join('');
+    }
+
+    function confirmNewBowler() {
+      state.currentBowler = document.getElementById('next-bowler-select').value;
+      document.getElementById('new-bowler-selector').style.display = 'none';
+      saveState();
+      updateMatchUI();
+    }
+
+    // ------------------------------------
+    // INNINGS & MATCH END
+    // ------------------------------------
+
+    function endInnings() {
+      if (confirm("Are you sure you want to declare/end this innings early?")) {
+        handleInningsBreak();
+      }
+    }
+
+    function handleInningsBreak() {
+      const stats = calculateStats();
+      if (state.innings === 1) {
+        state.target = stats.runs + 1;
+        alert(`Innings over! Target is ${state.target} runs.`);
+
+        // Switch sides
+        state.innings = 2;
+        state.battingTeam = 'teamB';
+        state.bowlingTeam = 'teamA';
+
+        // Reset players logic
+        state.outBatters = [];
+        state.striker = null;
+        state.nonStriker = null;
+        state.currentBowler = null;
+
+        document.getElementById('new-batsman-selector').style.display = 'none';
+        document.getElementById('new-bowler-selector').style.display = 'none';
+
+        saveState();
+        showInningsSetup();
+      } else {
+        // Match Over
+        let winner = "";
+        if (stats.runs >= state.target) {
+          winner = state.teams[state.battingTeam].name;
+        } else if (stats.runs === state.target - 1) {
+          winner = "It's a Tie";
+        } else {
+          winner = state.teams[state.bowlingTeam].name;
+        }
+        handleMatchEnd(winner);
+      }
+    }
+
+    function handleMatchEnd(winnerName) {
+      switchView('summary-view');
+      explosionEffect();
+      setTimeout(explosionEffect, 1000);
+      setTimeout(explosionEffect, 2000);
+
+      const heading = document.getElementById('summary-result');
+      if (winnerName === "It's a Tie") {
+        heading.innerText = "Match Tied!";
+      } else {
+        // Compute run margin or wicket margin
+        const t1Balls = state.balls.filter(b => b.innings === 1);
+        const t2Balls = state.balls.filter(b => b.innings === 2);
+        let t1R = t1Balls.reduce((a, b) => a + b.totalRuns, 0);
+        let t2R = t2Balls.reduce((a, b) => a + b.totalRuns, 0);
+        let t2W = t2Balls.filter(b => b.type === 'W').length;
+
+        if (t2R >= t1R) {
+          heading.innerText = `${winnerName} won by ${10 - t2W} wickets`;
+        } else {
+          heading.innerText = `${winnerName} won by ${t1R - t2R} runs`;
+        }
+      }
+
+      // Set inn 1 score
+      let t1R = state.balls.filter(b => b.innings === 1).reduce((a, b) => a + b.totalRuns, 0);
+      let t1W = state.balls.filter(b => b.innings === 1 && b.type === 'W').length;
+      let t1L = state.balls.filter(b => b.innings === 1 && !['WD', 'NB'].includes(b.type)).length;
+
+      document.getElementById('sum-team1-name').innerText = state.teams.teamA.name;
+      document.getElementById('sum-team1-score').innerText = `${t1R}/${t1W} (${Math.floor(t1L / 6)}.${t1L % 6})`;
+
+      let t2R = state.balls.filter(b => b.innings === 2).reduce((a, b) => a + b.totalRuns, 0);
+      let t2W = state.balls.filter(b => b.innings === 2 && b.type === 'W').length;
+      let t2L = state.balls.filter(b => b.innings === 2 && !['WD', 'NB'].includes(b.type)).length;
+
+      document.getElementById('sum-team2-name').innerText = state.teams.teamB.name;
+      if (t2L > 0) {
+        document.getElementById('sum-team2-score').innerText = `${t2R}/${t2W} (${Math.floor(t2L / 6)}.${t2L % 6})`;
+      } else {
+        document.getElementById('sum-team2-score').innerText = "DNB";
+      }
+    }
+
+    // Initial init & graph logic
+    let myChart = null;
+
+    function initChart() {
+      const ctx = document.getElementById('rrChart');
+      if (!ctx) return;
+      Chart.defaults.color = '#94a3b8';
+      myChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label: 'Current Run Rate',
+            data: [],
+            borderColor: '#00f0ff',
+            backgroundColor: 'rgba(0, 240, 255, 0.1)',
+            borderWidth: 3,
+            tension: 0.4,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 400 },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+            x: { grid: { color: 'rgba(255,255,255,0.05)' } }
+          },
+          plugins: {
+            legend: { display: true, labels: { color: '#f8fafc' } }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      if (typeof Chart === 'undefined') return;
+      if (!myChart) initChart();
+      if (!myChart) return;
+
+      const balls = state.balls.filter(b => b.innings === state.innings);
+      let oversData = [];
+      let rrData = [];
+      let reqRrData = [];
+
+      let tempLegalBalls = 0;
+      let tempRuns = 0;
+
+      balls.forEach(b => {
+        tempRuns += b.totalRuns;
+
+        let isLegal = !['WD', 'NB'].includes(b.type);
+        if (isLegal) {
+          tempLegalBalls++;
+
+          if (tempLegalBalls > 0 && tempLegalBalls % 6 === 0) {
+            let overNum = tempLegalBalls / 6;
+            oversData.push('O' + overNum);
+            rrData.push((tempRuns / overNum).toFixed(2));
+
+            if (state.innings === 2 && state.target) {
+              let reqRuns = state.target - tempRuns;
+              let ballsLeft = (state.settings.oversLimit * 6) - tempLegalBalls;
+              reqRrData.push(ballsLeft > 0 ? ((reqRuns / ballsLeft) * 6).toFixed(2) : 0);
+            }
+          }
+        }
+      });
+
+      if (tempLegalBalls % 6 !== 0) {
+        let overNum = Math.floor(tempLegalBalls / 6);
+        let partial = overNum + "." + (tempLegalBalls % 6);
+        oversData.push('O' + partial);
+        rrData.push((tempRuns / (tempLegalBalls / 6)).toFixed(2));
+
+        if (state.innings === 2 && state.target) {
+          let reqRuns = state.target - tempRuns;
+          let ballsLeft = (state.settings.oversLimit * 6) - tempLegalBalls;
+          reqRrData.push(ballsLeft > 0 ? ((reqRuns / ballsLeft) * 6).toFixed(2) : 0);
+        }
+      }
+
+      myChart.data.labels = oversData;
+      myChart.data.datasets[0].data = rrData;
+
+      if (state.innings === 2 && state.target) {
+        if (myChart.data.datasets.length === 1) {
+          myChart.data.datasets.push({
+            label: 'Required Run Rate',
+            data: reqRrData,
+            borderColor: '#ff3366',
+            borderDash: [5, 5],
+            fill: false,
+            tension: 0.4
+          });
+        } else {
+          myChart.data.datasets[1].data = reqRrData;
+        }
+      } else {
+        if (myChart.data.datasets.length > 1) {
+          myChart.data.datasets.pop();
+        }
+      }
+      myChart.update();
+    }
+
+    function getLiveLink() {
+      return window.location.origin + "?view=" + state.matchId;
+    }
+
+    function shareMatchLive() {
+      if (!state.matchId) {
+        alert("Start match first!");
+        return;
+      }
+      const link = getLiveLink();
+      navigator.clipboard.writeText(link).then(() => {
+        alert("Live match link copied!");
+      }).catch(() => {
+        alert("Link: " + link);
+      });
+    }
+
+    window.onload = () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const viewId = urlParams.get('view');
+
+      if (viewId) {
+        document.body.classList.add('viewer-mode');
+
+        // Try to load state initially to pre-fill if we have an offline version of it
+        loadState(viewId);
+
+        setTimeout(() => {
+          if (window.onValue && window.db && window.ref) {
+            window.onValue(window.ref(window.db, "matches/" + viewId), (snapshot) => {
+              if (snapshot.exists()) {
+                state = snapshot.val();
+                if (!state.battingTeam) {
+                  switchView('toss-view');
+                  if (state.tossWinner) {
+                    document.getElementById('toss-result').style.display = 'block';
+                  }
+                } else if (!state.striker || !state.nonStriker) {
+                  showInningsSetup();
+                } else {
+                  if (!document.getElementById('match-view').classList.contains('active')) {
+                    initMatchUI();
+                  } else {
+                    updateMatchUI();
+                  }
+                }
+              }
+            });
+          }
+        }, 500);
+      } else {
+        // Admin: Auto-resume from local state
+        if (loadState()) {
+          resumeSpecificMatch(state.matchId);
+        } else {
+          initSetupView();
+        }
+      }
+    };
+  </script>
+</body>
+
+</html>
